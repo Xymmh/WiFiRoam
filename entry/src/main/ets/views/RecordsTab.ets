@@ -9,6 +9,9 @@ import { LocationTracker } from '../services/LocationTracker';
 import { Survey, SurveyMeta, SurveyPoint, SurveyRoam } from '../model/Survey';
 import { RoamEvent, RoamKind, RoamStats } from '../model/Types';
 import { fmtDuration, fmtTime, requestLocation } from '../utils/Platform';
+import { T, isZh, plural } from '../utils/I18n';
+const MONTHS: string[] = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 
 const ALL = '__all__';
 const CELL_M = 5;                 // 网格边长（米）
@@ -86,7 +89,8 @@ function ms(v: number): string {
 
 function dateText(t: number): string {
   const d = new Date(t);
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${fmtTime(t).substring(0, 5)}`;
+  return isZh() ? `${d.getMonth() + 1}月${d.getDate()}日 ${fmtTime(t).substring(0, 5)}` :
+    `${MONTHS[d.getMonth()]} ${d.getDate()} ${fmtTime(t).substring(0, 5)}`;
 }
 
 /**
@@ -120,7 +124,7 @@ export struct RecordsTab {
   private mapCallback: AsyncCallback<map.MapComponentController> =
     (err: BusinessError, c: map.MapComponentController) => {
       if (err) {
-        this.mapError = `地图初始化失败（${err.code}）`;
+        this.mapError = T(`地图初始化失败（${err.code}）`, `Map failed to load (${err.code})`);
         return;
       }
       this.onMapReady(c);
@@ -238,24 +242,24 @@ export struct RecordsTab {
   private refreshHeader(): void {
     const s = this.survey;
     if (this.viewKind === 0) {
-      this.title = '全部记录';
+      this.title = T('全部记录', 'All records');
       const n = this.records.length;
-      this.subtitle = n > 0 ? `${n} 条记录 · 叠加显示所有测过的信号和切换位置` : '';
+      this.subtitle = n > 0 ? T(`${n} 条记录 · 叠加显示所有测过的信号和切换位置`, `${plural(n, 'record', 'records')} · all measured signal and switch points`) : '';
     } else if (s === null) {
-      this.title = '记录不存在';
+      this.title = T('记录不存在', 'Record not found');
       this.subtitle = '';
     } else if (this.viewKind === 2) {
-      this.title = '本次监测 · 进行中';
+      this.title = T('本次监测 · 进行中', 'Current run · in progress');
       const l = surveys.tracker.last;
-      let gps = '等待定位…';
+      let gps = T('等待定位…', 'Waiting for location…');
       if (l !== null && Date.now() - l.timeStamp < 5000) {
-        gps = l.accuracy > 25 ? `定位 ±${Math.round(l.accuracy)} m，暂不采点` : `定位 ±${Math.round(l.accuracy)} m`;
+        gps = l.accuracy > 25 ? T(`定位 ±${Math.round(l.accuracy)} m，暂不采点`, `GPS ±${Math.round(l.accuracy)} m, not sampling yet`) : T(`定位 ±${Math.round(l.accuracy)} m`, `GPS ±${Math.round(l.accuracy)} m`);
       }
       this.subtitle = `${fmtDuration(Date.now() - s.start)} · ${gps}` +
-        (s.events.length === 0 ? ' · 出现切换后自动保存' : '');
+        (s.events.length === 0 ? T(' · 出现切换后自动保存', ' · saved after the first switch') : '');
     } else {
       this.title = dateText(s.start);
-      this.subtitle = `${s.ssid.length > 0 ? s.ssid + ' · ' : ''}时长 ${fmtDuration(s.end - s.start)}`;
+      this.subtitle = `${s.ssid.length > 0 ? s.ssid + ' · ' : ''}${T('时长', 'Duration')} ${fmtDuration(s.end - s.start)}`;
     }
     this.events = s !== null && this.viewKind !== 0 ?
       s.events.slice().sort((a: RoamEvent, b: RoamEvent) => b.time - a.time) : [];
@@ -284,7 +288,7 @@ export struct RecordsTab {
       this.info = '';
     });
     ev.on('error', (e: BusinessError) => {
-      this.mapError = `地图服务不可用（${e.code}）`;
+      this.mapError = T(`地图服务不可用（${e.code}）`, `Map service unavailable (${e.code})`);
     });
     this.locateOnce();
     this.drawnId = '';
@@ -624,7 +628,7 @@ export struct RecordsTab {
         { color: SIG_COLORS[0], label: '≥-60' },
         { color: SIG_COLORS[1], label: '-67' },
         { color: SIG_COLORS[2], label: '-75' },
-        { color: SIG_COLORS[3], label: '弱' }
+        { color: SIG_COLORS[3], label: T('弱', 'weak') }
       ];
       return;
     }
@@ -639,7 +643,7 @@ export struct RecordsTab {
       items.push({ color: this.apColor.get(k) ?? '#6B7280', label: `${tail(k)} ${this.apBand.get(k) ?? ''}` });
     }
     if (keys.length > 6) {
-      items.push({ color: '#D1D5DB', label: `等 ${keys.length} 个` });
+      items.push({ color: '#D1D5DB', label: T(`等 ${keys.length} 个`, `${keys.length} total`) });
     }
     this.legend = items;
   }
@@ -662,8 +666,9 @@ export struct RecordsTab {
     }
     const avg = Math.round(c.sum / c.n);
     const b = dominant(c);
-    const more = c.counts.size > 1 ? `（此处共 ${c.counts.size} 个 AP）` : '';
-    this.info = `平均 ${avg} dBm · 最差 ${c.min} dBm · ${c.n} 次采样\n主要 AP ${b} ${this.apBand.get(b) ?? ''}${more}`;
+    const more = c.counts.size > 1 ? T(`（此处共 ${c.counts.size} 个 AP）`, ` (${c.counts.size} APs here)`) : '';
+    this.info = isZh() ? `平均 ${avg} dBm · 最差 ${c.min} dBm · ${c.n} 次采样\n主要 AP ${b} ${this.apBand.get(b) ?? ''}${more}` :
+      `Avg ${avg} dBm · worst ${c.min} dBm · ${plural(c.n, 'sample', 'samples')}\nMain AP ${b} ${this.apBand.get(b) ?? ''}${more}`;
     this.infoColor = sigColor(avg);
   }
 
@@ -672,7 +677,7 @@ export struct RecordsTab {
     if (r === undefined) {
       return;
     }
-    const cut = r.interruptionMs < 0 ? '中断未测' : `中断 ${ms(r.interruptionMs)}`;
+    const cut = r.interruptionMs < 0 ? T('中断未测', 'Interruption not measured') : `${T('中断', 'Interruption')} ${ms(r.interruptionMs)}`;
     this.info = `${dateText(r.t)}  ${RoamMonitor.kindText(r.kind as RoamKind)}  ·  ${cut}\n` +
       `${tail(r.fromBssid)} (${r.fromRssi} dBm) → ${tail(r.toBssid)} (${r.toRssi} dBm)`;
     this.infoColor = INK;
@@ -688,15 +693,16 @@ export struct RecordsTab {
 
   private confirmDelete(m: SurveyMeta): void {
     if (monitor.running && surveys.current !== null && m.id === surveys.current.id) {
-      this.toast('正在监测中，停止后才能删除');
+      this.toast(T('正在监测中，停止后才能删除', 'Stop monitoring before deleting this record'));
       return;
     }
     this.getUIContext().showAlertDialog({
-      title: '删除记录',
-      message: `删除 ${dateText(m.start)} 的记录（${m.eventCount} 次切换、${m.pointCount} 个信号采样点）？删除后无法恢复。`,
-      primaryButton: { value: '取消', action: () => {} },
+      title: T('删除记录', 'Delete record'),
+      message: T(`删除 ${dateText(m.start)} 的记录（${m.eventCount} 次切换、${m.pointCount} 个信号采样点）？删除后无法恢复。`,
+        `Delete the record from ${dateText(m.start)} (${plural(m.eventCount, 'switch', 'switches')}, ${plural(m.pointCount, 'signal sample', 'signal samples')})? This can't be undone.`),
+      primaryButton: { value: T('取消', 'Cancel'), action: () => {} },
       secondaryButton: {
-        value: '删除',
+        value: T('删除', 'Delete'),
         fontColor: '#DC2626',
         action: () => {
           if (this.selId === m.id) {
@@ -711,7 +717,7 @@ export struct RecordsTab {
   private async exportCsv(): Promise<void> {
     const s = this.survey;
     if (s === null || s.events.length === 0) {
-      this.toast('没有可导出的切换事件');
+      this.toast(T('没有可导出的切换事件', 'No switch events to export'));
       return;
     }
     try {
@@ -727,9 +733,9 @@ export struct RecordsTab {
       const f = fileIo.openSync(uris[0], fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(f.fd, '﻿' + SurveyStore.toCsv(s));   // BOM：Excel 正确识别中文
       fileIo.closeSync(f);
-      this.toast('已导出');
+      this.toast(T('已导出', 'Exported'));
     } catch (e) {
-      this.toast(`导出失败：${(e as Error).message}`);
+      this.toast(T(`导出失败：${(e as Error).message}`, `Export failed: ${(e as Error).message}`));
     }
   }
 
@@ -772,7 +778,7 @@ export struct RecordsTab {
   @Builder
   MapLegend() {
     Row({ space: 8 }) {
-      Text('强').fontSize(10).fontColor('#4B5068')
+      Text(T('强', 'Strong')).fontSize(10).fontColor('#4B5068')
       Row() {
         ForEach(SIG_COLORS, (c: string, i: number) => {
           Row()
@@ -784,13 +790,13 @@ export struct RecordsTab {
               (i === SIG_COLORS.length - 1 ? { topRight: 3, bottomRight: 3 } : 0))
         }, (c: string) => c)
       }
-      Text('弱').fontSize(10).fontColor('#4B5068')
+      Text(T('弱', 'Weak')).fontSize(10).fontColor('#4B5068')
       Divider().vertical(true).height(10).color('#DADCE5')
       Stack() {
         Circle().width(10).height(10).fill(Color.White).stroke('#DADCE5').strokeWidth(1)
         Circle().width(6).height(6).fill(INK)
       }
-      Text('切换点').fontSize(10).fontColor('#4B5068')
+      Text(T('切换点', 'Switch')).fontSize(10).fontColor('#4B5068')
     }
     .padding({ left: 10, right: 10, top: 6, bottom: 6 })
     .borderRadius(14)
@@ -821,14 +827,14 @@ export struct RecordsTab {
             .borderRadius(4)
             .backgroundColor('#F2F3F8')
         }
-        Text(`${e.fromRssi} → ${e.toRssi} dBm · ${e.toBand}${e.pingPong ? ' · 乒乓' : ''}${e.sameApRadio ? ' · 同AP切频' : ''}`)
+        Text(`${e.fromRssi} → ${e.toRssi} dBm · ${e.toBand}${e.pingPong ? T(' · 乒乓', ' · ping-pong') : ''}${e.sameApRadio ? T(' · 同AP切频', ' · same-AP band switch') : ''}`)
           .fontSize(10)
           .fontColor(e.pingPong ? ALERT : SUB)
           .maxLines(1)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
-      Text(e.evaluated ? ms(e.interruptionMs) : '评估中')
+      Text(e.evaluated ? ms(e.interruptionMs) : T('评估中', 'Measuring'))
         .fontSize(12)
         .fontWeight(FontWeight.Medium)
         .fontFamily('monospace')
@@ -847,7 +853,7 @@ export struct RecordsTab {
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.selId === m.id ? Color.White : INK)
-        Text(`${new Date(m.start).getMonth() + 1}月`)
+        Text(isZh() ? `${new Date(m.start).getMonth() + 1}月` : MONTHS[new Date(m.start).getMonth()])
           .fontSize(9)
           .fontColor(this.selId === m.id ? '#CCFFFFFF' : SUB)
       }
@@ -864,7 +870,8 @@ export struct RecordsTab {
           .fontColor(INK)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(`${m.eventCount} 次切换 · 最大中断 ${ms(m.maxInterruptionMs)} · ${fmtDuration(m.end - m.start)}`)
+        Text(T(`${m.eventCount} 次切换 · 最大中断 ${ms(m.maxInterruptionMs)} · ${fmtDuration(m.end - m.start)}`,
+          `${plural(m.eventCount, 'switch', 'switches')} · max ${ms(m.maxInterruptionMs)} · ${fmtDuration(m.end - m.start)}`))
           .fontSize(11)
           .fontColor(m.maxInterruptionMs > 1000 ? ALERT : SUB)
           .maxLines(1)
@@ -971,23 +978,23 @@ export struct RecordsTab {
 
             if (this.survey === null || (this.statRoams === 0 && this.statPoints === 0)) {
               Text(this.viewKind === 2 ?
-                '走动起来，信号强度会按位置画在地图上；发生第一次 AP 切换后，本次监测会保存为一条记录。' :
-                '还没有记录。在“检测”页点悬浮按钮开始监测，走动中发生 AP 切换后会自动保存为记录。GPS 在室外和靠窗走廊最准。')
+                T('走动起来，信号强度会按位置画在地图上；发生第一次 AP 切换后，本次监测会保存为一条记录。', 'Walk around and signal strength is drawn on the map by location. The run is saved as a record after the first AP switch.') :
+                T('还没有记录。在“检测”页点悬浮按钮开始监测，走动中发生 AP 切换后会自动保存为记录。GPS 在室外和靠窗走廊最准。', 'No records yet. Tap the floating button on the Live tab to start; a run is saved once an AP switch happens. GPS works best outdoors or near windows.'))
                 .fontSize(12)
                 .fontColor(SUB)
                 .lineHeight(18)
             } else {
               Row() {
-                this.Stat(`${this.statRoams}`, '次', '切换', false)
+                this.Stat(`${this.statRoams}`, T('次', ''), T('切换', 'Switches'), false)
                 this.StatDivider()
                 this.Stat(this.statAvgInt < 0 ? '—' : `${this.statAvgInt < 1000 ? this.statAvgInt : (this.statAvgInt / 1000).toFixed(1)}`,
-                  this.statAvgInt < 0 ? '' : (this.statAvgInt < 1000 ? 'ms' : 's'), '平均中断', this.statAvgInt > 1000)
+                  this.statAvgInt < 0 ? '' : (this.statAvgInt < 1000 ? 'ms' : 's'), T('平均中断', 'Avg cut'), this.statAvgInt > 1000)
                 this.StatDivider()
                 this.Stat(this.statMaxInt < 0 ? '—' : `${this.statMaxInt < 1000 ? this.statMaxInt : (this.statMaxInt / 1000).toFixed(1)}`,
-                  this.statMaxInt < 0 ? '' : (this.statMaxInt < 1000 ? 'ms' : 's'), '最大中断', this.statMaxInt > 1000)
+                  this.statMaxInt < 0 ? '' : (this.statMaxInt < 1000 ? 'ms' : 's'), T('最大中断', 'Max cut'), this.statMaxInt > 1000)
                 this.StatDivider()
                 this.Stat(this.statGood < 0 ? '—' : `${this.statGood}`, this.statGood < 0 ? '' : '%',
-                  this.statWeak > 0 ? `优良 · 弱 ${this.statWeak} 格` : '优良覆盖', this.statGood >= 0 && this.statGood < 60)
+                  this.statWeak > 0 ? T(`优良 · 弱 ${this.statWeak} 格`, `Good · ${this.statWeak} weak`) : T('优良覆盖', 'Good coverage'), this.statGood >= 0 && this.statGood < 60)
               }
               .width('100%')
               .alignItems(VerticalAlign.Center)
@@ -1014,8 +1021,8 @@ export struct RecordsTab {
           if (this.records.length > 0) {
             Column() {
               Row() {
-                Text('历史记录').fontSize(16).fontWeight(FontWeight.Bold).fontColor(INK).layoutWeight(1)
-                Text(this.viewKind === 1 ? '再点一次返回全部' : `地图显示全部 ${this.records.length} 条`)
+                Text(T('历史记录', 'History')).fontSize(16).fontWeight(FontWeight.Bold).fontColor(INK).layoutWeight(1)
+                Text(this.viewKind === 1 ? T('再点一次返回全部', 'Tap again to show all') : T(`地图显示全部 ${this.records.length} 条`, `All ${this.records.length} on map`))
                   .fontSize(11)
                   .fontColor(SUB)
               }

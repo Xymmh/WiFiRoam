@@ -6,6 +6,7 @@ import { ShareCard } from '../components/ShareCard';
 import { PublicIpInfo, RoamEvent, RoamKind } from '../model/Types';
 import { monitor, RoamMonitor } from '../services/RoamMonitor';
 import { vibrator } from '@kit.SensorServiceKit';
+import { T } from '../utils/I18n';
 
 const PAGE_BG = '#F2F3F5';
 
@@ -16,7 +17,8 @@ struct Index {
   @Provide('shareOpen') shareOpen: boolean = false;
   @Provide('sharePub') sharePub: PublicIpInfo | null = null;
   @Provide('shareV6') shareV6: string = '';
-  private titles: string[] = ['检测', '记录'];
+  @Provide('shareSsid') shareSsid: string = '';
+  private titles: string[] = [T('检测', 'Live'), T('记录', 'Records')];
 
   // 漫游提醒横幅
   @State bannerOn: boolean = false;
@@ -52,11 +54,11 @@ struct Index {
       // 无震动能力
     }
     const ch = e.toChannel > 0 ? ` CH${e.toChannel}` : '';
-    this.bannerTitle = e.kind === RoamKind.L2 ? '已漫游到新 AP' : RoamMonitor.kindText(e.kind);
+    this.bannerTitle = e.kind === RoamKind.L2 ? T('已漫游到新 AP', 'Roamed to a new AP') : RoamMonitor.kindText(e.kind);
     this.bannerSub = `${Index.tail(e.fromBssid)} → ${Index.tail(e.toBssid)} · ${e.toBand}${ch}`;
     const d = e.toRssi - e.fromRssi;
     this.bannerGain = `${e.toRssi} dBm`;
-    this.bannerDelta = d !== 0 ? `较前 ${d > 0 ? '+' : ''}${d}` : `${e.fromRssi} dBm`;
+    this.bannerDelta = d !== 0 ? T(`较前 ${d > 0 ? '+' : ''}${d}`, `${d > 0 ? '+' : ''}${d} dB`) : `${e.fromRssi} dBm`;
     clearTimeout(this.bannerTimer);
     this.getUIContext().animateTo({ duration: 280, curve: Curve.Friction }, () => {
       this.bannerOn = true;
@@ -176,6 +178,7 @@ struct Index {
       ShareCard({
         pub: this.sharePub,
         v6: this.shareV6,
+        ssid: this.shareSsid,
         onClose: () => {
           this.getUIContext().animateTo({ duration: 200 }, () => {
             this.shareOpen = false;

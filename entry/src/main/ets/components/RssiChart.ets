@@ -1,4 +1,5 @@
 import { ChartData } from '../model/Types';
+import { T } from '../utils/I18n';
 
 const MIN_DBM = -95;
 const MAX_DBM = -25;
@@ -71,7 +72,7 @@ export struct RssiChart {
     // ── X 轴：时间刻度 ──
     c.textBaseline = 'top';
     c.fillStyle = '#9CA3AF';
-    const xLabels = ['2 分钟前', '1 分钟前', '现在'];
+    const xLabels = [T('2 分钟前', '2 min ago'), T('1 分钟前', '1 min ago'), T('现在', 'now')];
     for (let i = 0; i < xLabels.length; i++) {
       const x = left + plotW * i / (xLabels.length - 1);
       c.textAlign = i === 0 ? 'left' : (i === xLabels.length - 1 ? 'right' : 'center');
@@ -95,7 +96,7 @@ export struct RssiChart {
       c.textBaseline = 'middle';
       c.fillStyle = '#9CA3AF';
       c.font = '12vp sans-serif';
-      c.fillText('开始监测后显示信号变化', left + plotW / 2, top + plotH / 2);
+      c.fillText(T('开始监测后显示信号变化', 'Signal appears once monitoring starts'), left + plotW / 2, top + plotH / 2);
       return;
     }
 

@@ -9,6 +9,7 @@ import { uniformTypeDescriptor } from '@kit.ArkData';
 import { PublicIpInfo } from '../model/Types';
 import { LocationTracker } from '../services/LocationTracker';
 import { flagEmoji, requestLocation } from '../utils/Platform';
+import { isZh, T } from '../utils/I18n';
 
 const BRAND = '#0006CF';
 const CARD_ID = 'wifiroam_share_card';
@@ -26,6 +27,7 @@ function two(v: number): string {
 export struct ShareCard {
   @Prop pub: PublicIpInfo | null = null;
   @Prop v6: string = '';
+  @Prop ssid: string = '';           // 当前 Wi-Fi 名称，未连接时为空
   onClose: () => void = () => {};
 
   @State place: string = '';          // 主标题：城市
@@ -35,7 +37,7 @@ export struct ShareCard {
   @State coordsShort: string = '';
   @State locating: boolean = true;
   @State fromIp: boolean = false;     // 没拿到 GPS，用 IP 归属地代替
-  @State masked: boolean = false;     // 隐藏 IP 后两段、坐标精度
+  @State masked: boolean = false;     // 隐藏 IP 后两段、坐标精度、门牌、Wi-Fi 名称
   @State busy: boolean = false;
   private stamp: number = Date.now();
 
@@ -89,7 +91,7 @@ export struct ShareCard {
       this.coordsShort = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}  ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`;
       try {
         const list = await geoLocationManager.getAddressesFromLocation({
-          locale: 'zh', latitude: lat, longitude: lon, maxItems: 1
+          locale: isZh() ? 'zh' : 'en', latitude: lat, longitude: lon, maxItems: 1
         });
         if (list.length > 0) {
           const a = list[0];
@@ -108,7 +110,7 @@ export struct ShareCard {
       // 退回到 IP 归属地
       const p = this.pub;
       this.fromIp = true;
-      this.place = p !== null ? (p.city.length > 0 ? p.city : (p.region.length > 0 ? p.region : p.country)) : '未知位置';
+      this.place = p !== null ? (p.city.length > 0 ? p.city : (p.region.length > 0 ? p.region : p.country)) : T('未知位置', 'Unknown location');
       this.district = p !== null && p.city.length > 0 ? [p.region, p.country].filter((s: string) => s.length > 0 &&
         s !== p.city).join(' · ') : '';
     }
@@ -132,13 +134,22 @@ export struct ShareCard {
 
   private v6Text(): string {
     if (this.v6.length === 0) {
-      return '不支持';
+      return T('不支持', 'Not available');
     }
     if (!this.masked) {
       return this.v6;
     }
     const s = this.v6.split(':');
     return s.length > 2 ? `${s[0]}:${s[1]}:••••:••••` : this.v6;
+  }
+
+  private ssidText(): string {
+    if (!this.masked) {
+      return this.ssid;
+    }
+    // 打码：只留第一个字符
+    const chars = Array.from(this.ssid);
+    return chars.length > 1 ? `${chars[0]}•••••` : '•••••';
   }
 
   private areaText(): string {
@@ -208,9 +219,9 @@ export struct ShareCard {
       } finally {
         fileIo.closeSync(f);
       }
-      this.toast('已保存到图库');
+      this.toast(T('已保存到图库', 'Saved to Gallery'));
     } catch (e) {
-      this.toast(`保存失败：${(e as Error).message}`);
+      this.toast(T(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`));
     } finally {
       this.busy = false;
     }
@@ -233,7 +244,7 @@ export struct ShareCard {
       const shared = new systemShare.SharedData({
         utd: uniformTypeDescriptor.UniformDataType.PNG,
         uri: fileUri.getUriFromPath(path),
-        title: `我在${this.place}的网络打卡`
+        title: T(`我在${this.place}的网络打卡`, `Checking in from ${this.place}`)
       });
       const ctl = new systemShare.ShareController(shared);
       await ctl.show(this.ctx(), {
@@ -241,7 +252,7 @@ export struct ShareCard {
         previewMode: systemShare.SharePreviewMode.DETAIL
       });
     } catch (e) {
-      this.toast(`分享失败：${(e as Error).message}`);
+      this.toast(T(`分享失败：${(e as Error).message}`, `Share failed: ${(e as Error).message}`));
     } finally {
       this.busy = false;
     }
@@ -324,10 +335,10 @@ export struct ShareCard {
 
           Blank()
 
-          Text(this.fromIp ? '📶 IP 定位' : '📍 我在')
+          Text(this.fromIp ? T('📶 IP 定位', '📶 Located by IP') : T('📍 我在', '📍 I\'m in'))
             .fontSize(11)
             .fontColor('#CCFFFFFF')
-          Text(this.locating ? '定位中…' : this.place)
+          Text(this.locating ? T('定位中…', 'Locating…') : this.place)
             .fontSize(34)
             .fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
@@ -343,6 +354,24 @@ export struct ShareCard {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: 2 })
+          }
+          if (this.ssid.length > 0) {
+            Row({ space: 5 }) {
+              SymbolGlyph($r('sys.symbol.wifi'))
+                .fontSize(12)
+                .fontColor([Color.White])
+              Text(this.ssidText())
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Color.White)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .constraintSize({ maxWidth: 190 })
+            }
+            .padding({ left: 8, right: 10, top: 4, bottom: 4 })
+            .borderRadius(12)
+            .backgroundColor('#26FFFFFF')
+            .margin({ top: 8 })
           }
 
           Blank()
@@ -438,14 +467,14 @@ export struct ShareCard {
         .margin({ top: 12 })
 
         Row({ space: 10 }) {
-          this.Field('运营商 ISP', (this.pub?.isp ?? '').length > 0 ? this.pub?.isp ?? '' : '—', false)
+          this.Field(T('运营商 ISP', 'ISP'), (this.pub?.isp ?? '').length > 0 ? this.pub?.isp ?? '' : '—', false)
         }
         .width('100%')
         .margin({ top: 10 })
 
         Row({ space: 10 }) {
-          this.Field('AS 号', (this.pub?.asn ?? '').length > 0 ? this.pub?.asn ?? '' : '—', true)
-          this.Field('时区', this.tzText(), false)
+          this.Field(T('AS 号', 'ASN'), (this.pub?.asn ?? '').length > 0 ? this.pub?.asn ?? '' : '—', true)
+          this.Field(T('时区', 'TIME ZONE'), this.tzText(), false)
         }
         .width('100%')
         .margin({ top: 8 })
@@ -466,7 +495,7 @@ export struct ShareCard {
             }, (w: number, i: number) => `${i}`)
           }
           Blank()
-          Text('wifiroam · 漫游检测')
+          Text(T('wifiroam · 漫游检测', 'wifiroam · roam monitor'))
             .fontSize(8)
             .fontColor('#A0A4B8')
         }
@@ -515,10 +544,17 @@ export struct ShareCard {
       // 不加阴影：阴影按整块圆角矩形绘制，会在缺角处留下一圈与卡片轮廓不符的边
 
       Column({ space: 12 }) {
-        this.ToolBtn($r('sys.symbol.xmark'), '关闭', false, () => this.onClose())
-        this.ToolBtn($r('sys.symbol.eye_slash'), this.masked ? '显示' : '打码', false, () => {
-          this.masked = !this.masked;
-        })
+        this.ToolBtn($r('sys.symbol.xmark'), T('关闭', 'Close'), false, () => this.onClose())
+        // 用 if 分支：@Builder 按值传参，标签不会随 masked 刷新
+        if (this.masked) {
+          this.ToolBtn($r('sys.symbol.eye'), T('显示', 'Show'), false, () => {
+            this.masked = false;
+          })
+        } else {
+          this.ToolBtn($r('sys.symbol.eye_slash'), T('打码', 'Mask'), false, () => {
+            this.masked = true;
+          })
+        }
         // 保存到图库用安全控件：无需申请相册权限
         Column({ space: 0 }) {
           SaveButton({ icon: SaveIconStyle.FULL_FILLED, buttonType: ButtonType.Normal })
@@ -533,17 +569,17 @@ export struct ShareCard {
               if (result === SaveButtonOnClickResult.SUCCESS) {
                 this.saveToGallery();
               } else {
-                this.toast('未获得保存权限');
+                this.toast(T('未获得保存权限', 'No permission to save'));
               }
             })
-          Text('保存').fontSize(10).fontColor('#4B5068').margin({ top: 2 })
+          Text(T('保存', 'Save')).fontSize(10).fontColor('#4B5068').margin({ top: 2 })
         }
         .width(64)
         .height(58)
         .borderRadius(16)
         .clip(true)
         .backgroundColor('#F2F3F8')
-        this.ToolBtn($r('sys.symbol.share'), '分享', true, () => this.share())
+        this.ToolBtn($r('sys.symbol.share'), T('分享', 'Share'), true, () => this.share())
       }
     }
     .width('100%')

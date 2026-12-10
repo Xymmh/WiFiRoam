@@ -1,6 +1,7 @@
 import { wifiManager } from '@kit.ConnectivityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ApInfo, WifiSnapshot } from '../model/Types';
+import { T } from '../utils/I18n';
 
 /** Wi-Fi 信息读取与解析 */
 export class WifiService {
@@ -170,7 +171,7 @@ export class WifiService {
   }
 
   static genText(gen: number): string {
-    return gen >= 4 ? `Wi-Fi ${gen}` : '其他';
+    return gen >= 4 ? `Wi-Fi ${gen}` : T('其他', 'Other');
   }
 
   static genColor(gen: number): string {
@@ -246,14 +247,14 @@ export class WifiService {
 
   static securityText(t: number): string {
     switch (t) {
-      case 1: return '开放';
+      case 1: return T('开放', 'Open');
       case 2: return 'WEP';
-      case 3: return 'WPA/WPA2-个人';
-      case 4: return 'WPA3-个人';
-      case 5: return 'WPA2/3-企业';
-      case 6: return 'WPA3-企业192';
+      case 3: return T('WPA/WPA2-个人', 'WPA/WPA2-Personal');
+      case 4: return T('WPA3-个人', 'WPA3-Personal');
+      case 5: return T('WPA2/3-企业', 'WPA2/3-Enterprise');
+      case 6: return T('WPA3-企业192', 'WPA3-Enterprise 192');
       case 7: return 'OWE';
-      case 8: return 'WAPI证书';
+      case 8: return T('WAPI证书', 'WAPI-Cert');
       case 9: return 'WAPI-PSK';
       default: return '';
     }

@@ -2,6 +2,7 @@ import { ApInfo, RoamEvent, RoamKind, RoamStats, RssiSample, WifiSnapshot } from
 import { WifiService } from './WifiService';
 import { Prober } from './Prober';
 import { surveys } from './SurveyStore';
+import { T, isZh } from '../utils/I18n';
 
 const POLL_MS = 500;
 const EVAL_BEFORE_MS = 3000;   // 评估窗口：事件前 3 秒
@@ -257,8 +258,10 @@ export class RoamMonitor {
     const best: ApInfo | undefined = WifiService.scanAps(c.bssid)
       .find((a: ApInfo) => a.ssid === c.ssid && !a.isCurrent);
     if (best !== undefined && best.rssi >= c.rssi + 10) {
-      this.stickyHint = `当前 AP 信号 ${c.rssi} dBm，附近同名 AP ${best.bssid} 有 ${best.rssi} dBm ` +
-        `（强 ${best.rssi - c.rssi} dB），终端仍未漫游，可能存在粘滞。`;
+      this.stickyHint = isZh() ? `当前 AP 信号 ${c.rssi} dBm，附近同名 AP ${best.bssid} 有 ${best.rssi} dBm ` +
+        `（强 ${best.rssi - c.rssi} dB），终端仍未漫游，可能存在粘滞。` :
+        `Current AP is at ${c.rssi} dBm while ${best.bssid} on the same SSID has ${best.rssi} dBm ` +
+        `(${best.rssi - c.rssi} dB stronger), yet the device hasn't roamed. It may be sticky.`;
     }
   }
 
@@ -319,10 +322,10 @@ export class RoamMonitor {
 
   static kindText(k: RoamKind): string {
     switch (k) {
-      case RoamKind.L2: return '漫游';
-      case RoamKind.L3: return '漫游·IP变化';
-      case RoamKind.RECONNECT: return '断线重连';
-      default: return '切换网络';
+      case RoamKind.L2: return T('漫游', 'Roam');
+      case RoamKind.L3: return T('漫游·IP变化', 'Roam · new IP');
+      case RoamKind.RECONNECT: return T('断线重连', 'Reconnect');
+      default: return T('切换网络', 'Network change');
     }
   }
 

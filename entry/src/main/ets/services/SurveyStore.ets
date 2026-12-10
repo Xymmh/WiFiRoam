@@ -3,6 +3,7 @@ import { RoamEvent, WifiSnapshot } from '../model/Types';
 import { Survey, SurveyMeta, SurveyPoint, SurveyRoam } from '../model/Survey';
 import { distanceM, LocationTracker } from './LocationTracker';
 import { RoamMonitor } from './RoamMonitor';
+import { T, isZh } from '../utils/I18n';
 
 const MAX_ACC_M = 25;          // 精度差于 25 米的定位直接丢弃（室内 GPS 漂移）
 const MAX_AGE_MS = 3000;
@@ -259,7 +260,9 @@ export class SurveyStore {
   /** 一条记录导出为 CSV：每行一次切换，带切换位置（WGS84，无定位时为空） */
   static toCsv(s: Survey): string {
     const q = (v: string): string => RoamMonitor.csvCell(v);
-    const head = '时间,类型,源SSID,目标SSID,源BSSID,目标BSSID,源RSSI,目标RSSI,源频段,目标频段,源信道,目标信道,' +
+    const head = !isZh() ? 'Time,Kind,From SSID,To SSID,From BSSID,To BSSID,From RSSI,To RSSI,From band,To band,' +
+      'From channel,To channel,From IP,To IP,Gap ms,Interruption ms,Lost probes,Probes,Ping-pong,Same-AP band switch,' +
+      'Latitude,Longitude' : '时间,类型,源SSID,目标SSID,源BSSID,目标BSSID,源RSSI,目标RSSI,源频段,目标频段,源信道,目标信道,' +
       '源IP,目标IP,断开时长ms,中断时长ms,丢包,探测数,乒乓,同AP切频,纬度,经度';
     const rows: string[] = [head];
     const list = s.events.slice().sort((a: RoamEvent, b: RoamEvent) => a.time - b.time);
@@ -269,7 +272,7 @@ export class SurveyStore {
         new Date(e.time).toISOString(), RoamMonitor.kindText(e.kind), q(e.fromSsid), q(e.toSsid),
         e.fromBssid, e.toBssid, `${e.fromRssi}`, `${e.toRssi}`, e.fromBand, e.toBand,
         `${e.fromChannel}`, `${e.toChannel}`, e.fromIp, e.toIp, `${e.gapMs}`, `${e.interruptionMs}`,
-        `${e.lostProbes}`, `${e.totalProbes}`, e.pingPong ? '是' : '否', e.sameApRadio ? '是' : '否',
+        `${e.lostProbes}`, `${e.totalProbes}`, e.pingPong ? T('是', 'yes') : T('否', 'no'), e.sameApRadio ? T('是', 'yes') : T('否', 'no'),
         r !== undefined ? r.lat.toFixed(7) : '', r !== undefined ? r.lon.toFixed(7) : ''
       ].join(','));
     }

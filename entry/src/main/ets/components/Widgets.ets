@@ -1,3 +1,4 @@
+import { T } from '../utils/I18n';
 @Builder
 function emptyBuilder() {
 }
@@ -94,7 +95,7 @@ export struct GenBadge {
 
   private label(): string {
     if (this.gen < 4) {
-      return '旧';
+      return T('旧', 'Old');
     }
     return this.gen === 6 && this.sixE ? '6E' : this.gen.toString();
   }

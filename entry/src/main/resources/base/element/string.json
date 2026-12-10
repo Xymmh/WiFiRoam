@@ -1,8 +1,8 @@
 {
   "string": [
-    { "name": "module_desc", "value": "Wi-Fi 漫游检测与 IP 检测" },
-    { "name": "EntryAbility_desc", "value": "Wi-Fi 漫游检测主界面" },
-    { "name": "EntryAbility_label", "value": "Wi-Fi漫游检测" },
-    { "name": "perm_location_reason", "value": "用于读取 Wi-Fi 接入点 BSSID 和附近 AP 扫描结果，以检测漫游" }
+    { "name": "module_desc", "value": "Wi-Fi roaming and public IP checker" },
+    { "name": "EntryAbility_desc", "value": "WiFiRoam main screen" },
+    { "name": "EntryAbility_label", "value": "WiFiRoam" },
+    { "name": "perm_location_reason", "value": "Used to read the access point BSSID and nearby Wi-Fi scan results to detect roaming" }
   ]
 }

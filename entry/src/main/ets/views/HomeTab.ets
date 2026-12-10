@@ -6,6 +6,7 @@ import { GenBadge, InfoRow, SectionCard, Tag } from '../components/Widgets';
 import { RssiChart } from '../components/RssiChart';
 import { GripWatcher } from '../utils/Grip';
 import { flagEmoji, fmtDuration, keepScreenOn, requestLocation, rssiColor } from '../utils/Platform';
+import { T, plural } from '../utils/I18n';
 
 /** 附近 AP 列表中的一行：分组标题或 AP */
 interface ApRow {
@@ -47,6 +48,7 @@ export struct HomeTab {
   @Consume('shareOpen') shareOpen: boolean;
   @Consume('sharePub') sharePub: PublicIpInfo | null;
   @Consume('shareV6') shareV6: string;
+  @Consume('shareSsid') shareSsid: string;
   @State fabFlips: number = 0;
   @State haloOn: boolean = false;
   private grip: GripWatcher = new GripWatcher((left: boolean) => {
@@ -109,7 +111,7 @@ export struct HomeTab {
 
     const r = monitor.prober.recent(30000);
     this.probeText = r[0] > 0 ?
-      `丢包 ${Math.round(r[1] * 100 / r[0])}%  ·  时延 ${r[2] >= 0 ? r[2] + ' ms' : '—'}` : '';
+      `${T('丢包', 'Loss')} ${Math.round(r[1] * 100 / r[0])}%  ·  ${T('时延', 'RTT')} ${r[2] >= 0 ? r[2] + ' ms' : '—'}` : '';
 
     if (this.snap.connected && this.snap.bssid !== this.capsBssid) {
       this.capsBssid = this.snap.bssid;
@@ -159,7 +161,7 @@ export struct HomeTab {
       this.pubV6Checked = true;
       this.pubError = '';
     } catch (e) {
-      this.pubError = '公网 IP 查询失败，网络变化后自动重试';
+      this.pubError = T('公网 IP 查询失败，网络变化后自动重试', 'Public IP lookup failed. Retrying when the network changes.');
     } finally {
       this.pubLoading = false;
     }
@@ -220,7 +222,7 @@ export struct HomeTab {
     }
     const p = this.pub;
     if (!p) {
-      return this.pubLoading ? '正在查询归属地…' : '';
+      return this.pubLoading ? T('正在查询归属地…', 'Looking up location…') : '';
     }
     const parts: string[] = [];
     const loc = this.location();
@@ -233,6 +235,19 @@ export struct HomeTab {
     return parts.join('  |  ');
   }
 
+  private openShare(): void {
+    if (this.pubError.length > 0 || this.pub === null) {
+      this.refreshIp();   // 查询失败时点卡片可手动重试
+      return;
+    }
+    this.sharePub = this.pub;
+    this.shareV6 = this.pubV6;
+    this.shareSsid = this.snap.connected ? this.snap.ssid : '';
+    this.getUIContext().animateTo({ duration: 200 }, () => {
+      this.shareOpen = true;   // 打开横屏打卡卡片
+    });
+  }
+
   /** IP 卡片右上角的入口提示：点卡片生成打卡卡片 */
   @Builder
   ShareHint() {
@@ -240,7 +255,7 @@ export struct HomeTab {
       SymbolGlyph($r('sys.symbol.share'))
         .fontSize(10)
         .fontColor([Color.White])
-      Text('打卡')
+      Text(T('打卡', 'Check-in'))
         .fontSize(10)
         .fontWeight(FontWeight.Medium)
         .fontColor(Color.White)
@@ -249,8 +264,9 @@ export struct HomeTab {
     .borderRadius(10)
     .backgroundColor('#2EFFFFFF')
     .border({ width: 0.5, color: '#4DFFFFFF' })
-    .hitTestBehavior(HitTestMode.Transparent)
     .position({ right: 4, top: -2 })   // 不参与布局，固定在卡片右上角
+    .zIndex(1)   // 画在 IP 文本之上，否则可复制的 IP 文本会吞掉点击
+    .onClick(() => this.openShare())
   }
 
   @Builder
@@ -269,7 +285,7 @@ export struct HomeTab {
           .backgroundColor('#33FFFFFF')
 
         Column({ space: 1 }) {
-          Text(this.pub?.ip ?? (this.pubLoading ? '查询中…' : '—'))
+          Text(this.pub?.ip ?? (this.pubLoading ? T('查询中…', 'Looking up…') : '—'))
             .fontSize(20)
             .maxFontSize(20)
             .minFontSize(13)
@@ -302,7 +318,7 @@ export struct HomeTab {
           .fontSize(10)
           .fontWeight(FontWeight.Medium)
           .fontColor('#CCFFFFFF')
-        Text(!this.pubV6Checked ? '检测中…' : (this.pubV6.length > 0 ? this.pubV6 : '不支持'))
+        Text(!this.pubV6Checked ? T('检测中…', 'Checking…') : (this.pubV6.length > 0 ? this.pubV6 : T('不支持', 'Not available')))
           .fontSize(10)
           .fontColor(this.pubV6.length > 0 ? '#E6FFFFFF' : '#99FFFFFF')
           .maxLines(1)
@@ -327,17 +343,7 @@ export struct HomeTab {
       colors: [['#0006CF', 0.0], ['#0006CF', 1.0]]
     })
     .shadow({ radius: 12, color: '#2E0006CF', offsetY: 4 })
-    .onClick(() => {
-      if (this.pubError.length > 0 || this.pub === null) {
-        this.refreshIp();   // 查询失败时点卡片可手动重试
-      } else {
-        this.sharePub = this.pub;
-        this.shareV6 = this.pubV6;
-        this.getUIContext().animateTo({ duration: 200 }, () => {
-          this.shareOpen = true;   // 打开横屏打卡卡片
-        });
-      }
-    })
+    .onClick(() => this.openShare())
 
   }
 
@@ -350,13 +356,13 @@ export struct HomeTab {
         .height(8)
         .fill(this.running ? '#16A34A' : '#9CA3AF')
       Column({ space: 1 }) {
-        Text(this.running ? `监测中  ${this.elapsed}` : '漫游监测')
+        Text(this.running ? `${T('监测中', 'Monitoring')}  ${this.elapsed}` : T('漫游监测', 'Roam monitor'))
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.running ? '#0006CF' : '#111827')
         Text(this.running ?
-          `${this.eventCount} 次切换${this.probeText.length > 0 ? ' · ' + this.probeText : ''}` :
-          (this.eventCount > 0 ? `上次记录了 ${this.eventCount} 次切换` : `点${this.fabLeft ? '左' : '右'}下角按钮开始，走动时自动记录 AP 切换`))
+          `${T(`${this.eventCount} 次切换`, plural(this.eventCount, 'switch', 'switches'))}${this.probeText.length > 0 ? ' · ' + this.probeText : ''}` :
+          (this.eventCount > 0 ? T(`上次记录了 ${this.eventCount} 次切换`, `Last run: ${plural(this.eventCount, 'switch', 'switches')}`) : T(`点${this.fabLeft ? '左' : '右'}下角按钮开始，走动时自动记录 AP 切换`, 'Tap ▶ and walk around to log AP switches')))
           .fontSize(11)
           .fontColor('#6B7280')
           .maxLines(1)
@@ -391,7 +397,7 @@ export struct HomeTab {
   @Builder
   ProtocolRow() {
     Row({ space: 8 }) {
-      Text('协议').fontSize(14).fontColor('#6B7280').layoutWeight(1)
+      Text(T('协议', 'Standard')).fontSize(14).fontColor('#6B7280').layoutWeight(1)
       Text(this.connAmendment()).fontSize(12).fontColor('#9CA3AF')
       GenBadge({ gen: this.connGen(), sixE: this.snap.band === '6G', big: true })
     }
@@ -402,7 +408,7 @@ export struct HomeTab {
   @Builder
   SpeedRow() {
     Row({ space: 4 }) {
-      Text('速率').fontSize(14).fontColor('#6B7280').layoutWeight(1)
+      Text(T('速率', 'Link rate')).fontSize(14).fontColor('#6B7280').layoutWeight(1)
       Text('↑').fontSize(14).fontWeight(FontWeight.Bold).fontColor('#F97316')
       Text(`${this.snap.linkSpeed}`).fontSize(14).fontColor('#111827')
       Text('/').fontSize(14).fontColor('#D1D5DB').margin({ left: 4, right: 4 })
@@ -420,7 +426,7 @@ export struct HomeTab {
       this.MonitorBar()
 
       Row() {
-        Text(this.snap.connected ? this.snap.ssid : (this.snap.wifiOn ? 'Wi-Fi 未连接' : 'Wi-Fi 已关闭'))
+        Text(this.snap.connected ? this.snap.ssid : (this.snap.wifiOn ? T('Wi-Fi 未连接', 'Wi-Fi not connected') : T('Wi-Fi 已关闭', 'Wi-Fi is off')))
           .fontSize(16)
           .fontWeight(FontWeight.Medium)
           .maxLines(1)
@@ -435,13 +441,13 @@ export struct HomeTab {
 
       if (this.snap.connected) {
         InfoRow({ label: 'BSSID', value: this.snap.bssid })
-        InfoRow({ label: '频段/信道', value: `${this.snap.band}  CH ${this.snap.channel}  ${this.snap.width}` })
+        InfoRow({ label: T('频段/信道', 'Band / channel'), value: `${this.snap.band}  CH ${this.snap.channel}  ${this.snap.width}` })
         this.ProtocolRow()
         this.SpeedRow()
-        InfoRow({ label: 'IP / 网关', value: `${this.snap.ip}  /  ${this.snap.gateway}` })
-        InfoRow({ label: '停留时长', value: this.stay })
+        InfoRow({ label: T('IP / 网关', 'IP / gateway'), value: `${this.snap.ip}  /  ${this.snap.gateway}` })
+        InfoRow({ label: T('停留时长', 'Connected for'), value: this.stay })
         Row({ space: 6 }) {
-          Text('漫游协议').fontSize(14).fontColor('#6B7280').layoutWeight(1)
+          Text(T('漫游协议', 'Roaming')).fontSize(14).fontColor('#6B7280').layoutWeight(1)
           Tag({ text: '11k', on: this.caps[0] })
           Tag({ text: '11v', on: this.caps[1] })
           Tag({ text: '11r', on: this.caps[2] })
@@ -449,7 +455,7 @@ export struct HomeTab {
         .width('100%')
         .padding({ top: 3 })
       } else {
-        Text('请连接校园/办公 Wi-Fi').fontSize(14).fontColor('#6B7280')
+        Text(T('请连接校园/办公 Wi-Fi', 'Connect to a campus or office Wi-Fi')).fontSize(14).fontColor('#6B7280')
       }
     }
     .width('100%')
@@ -587,7 +593,7 @@ export struct HomeTab {
     .width(60)
     .height(60)
     .margin({ left: 20, right: 20, bottom: 16 })
-    .accessibilityText(this.running ? '停止监测' : '开始监测')
+    .accessibilityText(this.running ? T('停止监测', 'Stop monitoring') : T('开始监测', 'Start monitoring'))
   }
 
   build() {
@@ -609,20 +615,20 @@ export struct HomeTab {
             .width('100%')
         }
 
-        SectionCard({ title: '信号曲线' }) {
+        SectionCard({ title: T('信号曲线', 'Signal') }) {
           RssiChart({ data: this.chart })
         }
 
         // 附近 AP
         Column() {
           Row({ space: 8 }) {
-            Text('附近 AP').fontSize(16).fontWeight(FontWeight.Medium)
+            Text(T('附近 AP', 'Nearby APs')).fontSize(16).fontWeight(FontWeight.Medium)
             Text(`${this.apTotal}`).fontSize(12).fontColor('#9CA3AF')
             Blank()
             // 全部 / 当前 SSID 切换
             Row() {
-              this.FilterPill('全部', false)
-              this.FilterPill('当前 SSID', true)
+              this.FilterPill(T('全部', 'All'), false)
+              this.FilterPill(T('当前 SSID', 'This SSID'), true)
             }
             .padding(2)
             .borderRadius(14)
@@ -631,7 +637,7 @@ export struct HomeTab {
           .width('100%')
 
           if (this.apTotal === 0) {
-            Text(this.apOnlyCurrent ? '未扫描到当前 SSID 的其他 AP' : '暂无扫描结果（系统会定期扫描）')
+            Text(this.apOnlyCurrent ? T('未扫描到当前 SSID 的其他 AP', 'No other APs found for this SSID') : T('暂无扫描结果（系统会定期扫描）', 'No scan results yet (the system scans periodically)'))
               .fontSize(13)
               .fontColor('#6B7280')
               .margin({ top: 8 })

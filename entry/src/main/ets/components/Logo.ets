@@ -1,3 +1,4 @@
+import { T } from '../utils/I18n';
 /**
  * 品牌图标：渐变圆角方块 + 白色 Wi-Fi 弧线，右上角一个“漫游”小箭头。
  */
@@ -79,7 +80,7 @@ export struct BrandHeader {
         .fontWeight(FontWeight.Bolder)
         .letterSpacing(-0.3)
 
-        Text('漫游检测')
+        Text(T('漫游检测', 'ROAM MONITOR'))
           .fontSize(10)
           .fontColor('#9CA3AF')
           .letterSpacing(4)

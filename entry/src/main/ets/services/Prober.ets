@@ -1,6 +1,7 @@
 import { socket } from '@kit.NetworkKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ProbeSample } from '../model/Types';
+import { T } from '../utils/I18n';
 
 function sleep(ms: number): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -43,7 +44,7 @@ export class Prober {
     if (this.target.length > 0) {
       return this.target;
     }
-    return this.gateway.length > 0 ? `网关 ${this.gateway}:80` : '网关（未获取）';
+    return this.gateway.length > 0 ? `${T('网关', 'Gateway')} ${this.gateway}:80` : T('网关（未获取）', 'Gateway (unknown)');
   }
 
   /** 最近 windowMs 内的丢包率与平均时延 */

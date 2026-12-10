@@ -1,5 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { PublicIpInfo } from '../model/Types';
+import { T } from '../utils/I18n';
 
 interface IpWhoConnection {
   asn?: number;
@@ -69,7 +70,7 @@ export class IpService {
   static async fetchIpv4(): Promise<string> {
     const t = (await IpService.getText('https://api.ipify.org')).trim();
     if (t.indexOf('.') < 0 || !IpService.isValidIp(t)) {
-      throw new Error('无 IPv4 出口');
+      throw new Error(T('无 IPv4 出口', 'No IPv4 route'));
     }
     return t;
   }
@@ -78,7 +79,7 @@ export class IpService {
   static async fetchIpv6(): Promise<string> {
     const t = (await IpService.getText('https://api6.ipify.org')).trim();
     if (t.indexOf(':') < 0 || !IpService.isValidIp(t)) {
-      throw new Error('无 IPv6 出口');
+      throw new Error(T('无 IPv6 出口', 'No IPv6 route'));
     }
     return t;
   }
@@ -114,7 +115,7 @@ export class IpService {
   private static async fromIpWho(url: string): Promise<PublicIpInfo> {
     const r = JSON.parse(await IpService.getText(url)) as IpWhoResp;
     if (r.success === false || !r.ip) {
-      throw new Error(r.message ?? 'ipwho.is 查询失败');
+      throw new Error(r.message ?? T('ipwho.is 查询失败', 'ipwho.is lookup failed'));
     }
     const conn = r.connection;
     return {
@@ -134,7 +135,7 @@ export class IpService {
   private static async fromIpApi(url: string): Promise<PublicIpInfo> {
     const r = JSON.parse(await IpService.getText(url)) as IpApiResp;
     if (r.error === true || !r.ip) {
-      throw new Error(r.reason ?? 'ipapi.co 查询失败');
+      throw new Error(r.reason ?? T('ipapi.co 查询失败', 'ipapi.co lookup failed'));
     }
     return {
       ip: r.ip,
