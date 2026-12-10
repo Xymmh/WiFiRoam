@@ -19,6 +19,15 @@ function two(v: number): string {
   return v < 10 ? `0${v}` : `${v}`;
 }
 
+/** IPv6 打码：保留前两段（运营商前缀），之后每一段都换成 •••• */
+function maskV6(v6: string): string {
+  const s = v6.split(':');
+  if (s.length <= 2) {
+    return v6;
+  }
+  return [s[0], s[1]].concat(s.slice(2).map((): string => '••••')).join(':');
+}
+
 /**
  * 网络打卡卡片：横屏展示“我在哪 + 我的出口 IP”，可保存到图库或调用系统分享。
  * 打开时把窗口切到横屏，关闭时恢复。
@@ -128,8 +137,7 @@ export struct ShareCard {
       const s = ip.split('.');
       return s.length === 4 ? `${s[0]}.${s[1]}.•••.•••` : ip;
     }
-    const s = ip.split(':');
-    return s.length > 2 ? `${s[0]}:${s[1]}:••••` : ip;
+    return maskV6(ip);
   }
 
   private v6Text(): string {
@@ -139,8 +147,7 @@ export struct ShareCard {
     if (!this.masked) {
       return this.v6;
     }
-    const s = this.v6.split(':');
-    return s.length > 2 ? `${s[0]}:${s[1]}:••••:••••` : this.v6;
+    return maskV6(this.v6);
   }
 
   private ssidText(): string {
@@ -335,7 +342,7 @@ export struct ShareCard {
 
           Blank()
 
-          Text(this.fromIp ? T('📶 IP 定位', '📶 Located by IP') : T('📍 我在', '📍 I\'m in'))
+          Text(this.fromIp ? T('IP 定位', 'Located by IP') : T('我在', 'I\'m in'))
             .fontSize(11)
             .fontColor('#CCFFFFFF')
           Text(this.locating ? T('定位中…', 'Locating…') : this.place)
@@ -480,7 +487,12 @@ export struct ShareCard {
         .margin({ top: 8 })
 
         Row() {
-          this.Field('IPv6', this.v6Text(), true)
+          // 用 if 分支：@Builder 按值传参，打码切换时不会自动刷新
+          if (this.masked) {
+            this.Field('IPv6', this.v6Text(), true)
+          } else {
+            this.Field('IPv6', this.v6Text(), true)
+          }
         }
         .width('100%')
         .margin({ top: 8 })

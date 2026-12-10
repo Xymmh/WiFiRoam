@@ -362,7 +362,7 @@ export struct HomeTab {
           .fontColor(this.running ? '#0006CF' : '#111827')
         Text(this.running ?
           `${T(`${this.eventCount} 次切换`, plural(this.eventCount, 'switch', 'switches'))}${this.probeText.length > 0 ? ' · ' + this.probeText : ''}` :
-          (this.eventCount > 0 ? T(`上次记录了 ${this.eventCount} 次切换`, `Last run: ${plural(this.eventCount, 'switch', 'switches')}`) : T(`点${this.fabLeft ? '左' : '右'}下角按钮开始，走动时自动记录 AP 切换`, 'Tap ▶ and walk around to log AP switches')))
+          (this.eventCount > 0 ? T(`上次记录了 ${this.eventCount} 次切换`, `Last run: ${plural(this.eventCount, 'switch', 'switches')}`) : T(`点${this.fabLeft ? '左' : '右'}下角按钮开始，走动时自动记录 AP 切换`, 'Tap start, then walk to log AP switches')))
           .fontSize(11)
           .fontColor('#6B7280')
           .maxLines(1)
