@@ -1,0 +1,20 @@
+# build outputs
+/.hvigor/
+/.idea/
+**/build/
+/oh_modules/
+**/oh_modules/
+/local.properties
+**/.preview/
+.cxx/
+.test/
+*.app
+*.hap
+
+# signing material — never commit
+.sign/
+*.p12
+*.p7b
+*.cer
+*.csr
+sign-*.json5
