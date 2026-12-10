@@ -4,6 +4,13 @@
 
 一个 HarmonyOS NEXT 原生应用（ArkTS / ArkUI），用来检测家庭和办公环境里的 Wi-Fi 漫游与信号覆盖：拿着手机走一圈，看清手机在不同路由器、不同频段之间切换得顺不顺，信号覆盖到了哪里。
 
+介绍文章：[WiFiRoam 漫游检测：边走边测，看清 Wi-Fi 漫游与覆盖](https://xymmh.github.io/post/2026-12-10-wifiroam)
+
+<p align="center">
+  <img src="docs/screens.jpg" width="640" alt="首页实时连接信息与覆盖地图">
+</p>
+<p align="center"><sub>左：首页实时连接信息；右：一次监测的覆盖地图与切换记录（IP、SSID、BSSID 等已打码）</sub></p>
+
 ## 功能
 
 ### 实时连接信息
@@ -27,6 +34,10 @@
 ### 公网 IP 打卡
 - 本机公网 IPv4 / IPv6、归属地、运营商、AS 号
 - 一键生成网络打卡卡片，保存到图库或系统分享，可对敏感信息打码
+
+<p align="center">
+  <img src="docs/card.jpg" width="560" alt="网络打卡卡片">
+</p>
 
 ## 隐私
 
