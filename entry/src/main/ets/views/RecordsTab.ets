@@ -93,6 +93,42 @@ function dateText(t: number): string {
     `${MONTHS[d.getMonth()]} ${d.getDate()} ${fmtTime(t).substring(0, 5)}`;
 }
 
+function durValue(v: number): string {
+  return v < 0 ? '—' : (v < 1000 ? `${v}` : (v / 1000).toFixed(1));
+}
+
+function durUnit(v: number): string {
+  return v < 0 ? '' : (v < 1000 ? 'ms' : 's');
+}
+
+/** 汇总数字。用 @Prop 而不是按值传参的 @Builder：后者在数值变化时不会刷新 */
+@Component
+struct StatCell {
+  @Prop value: string = '';
+  @Prop unit: string = '';
+  @Prop label: string = '';
+  @Prop alert: boolean = false;
+
+  build() {
+    Column({ space: 3 }) {
+      Row({ space: 2 }) {
+        Text(this.value)
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.alert ? ALERT : INK)
+          .maxLines(1)
+        if (this.unit.length > 0) {
+          Text(this.unit).fontSize(10).fontColor(SUB).margin({ bottom: 2 })
+        }
+      }
+      .alignItems(VerticalAlign.Bottom)
+
+      Text(this.label).fontSize(10).fontColor(SUB)
+    }
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
 /**
  * 记录页：上方地图，下方是当前查看内容的统计、切换事件，以及全部记录列表。
  * - 监测进行中：显示本次监测（实时刷新）
@@ -150,6 +186,7 @@ export struct RecordsTab {
   private apBand: Map<string, string> = new Map<string, string>();
   private roamIcon: image.PixelMap | undefined = undefined;
   private rendering: boolean = false;
+  private renderAgain: boolean = false;    // 绘制途中又有新请求（如切换了记录），画完后补画一次
   private needFit: boolean = false;
   private timer: number = -1;
   private wasRunning: boolean = false;
@@ -392,13 +429,19 @@ export struct RecordsTab {
 
   private async render(): Promise<void> {
     if (this.rendering) {
+      this.renderAgain = true;
       return;
     }
     this.rendering = true;
     try {
-      await this.renderInner();
-    } catch (e) {
-      // 忽略单次绘制失败，下次刷新再试
+      do {
+        this.renderAgain = false;
+        try {
+          await this.renderInner();
+        } catch (e) {
+          // 忽略单次绘制失败，下次刷新再试
+        }
+      } while (this.renderAgain);
     } finally {
       this.rendering = false;
     }
@@ -750,26 +793,6 @@ export struct RecordsTab {
   // ───────────── UI ─────────────
 
   @Builder
-  Stat(value: string, unit: string, label: string, alert: boolean) {
-    Column({ space: 3 }) {
-      Row({ space: 2 }) {
-        Text(value)
-          .fontSize(18)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(alert ? ALERT : INK)
-          .maxLines(1)
-        if (unit.length > 0) {
-          Text(unit).fontSize(10).fontColor(SUB).margin({ bottom: 2 })
-        }
-      }
-      .alignItems(VerticalAlign.Bottom)
-      Text(label).fontSize(10).fontColor(SUB)
-    }
-    .alignItems(HorizontalAlign.Start)
-    .layoutWeight(1)
-  }
-
-  @Builder
   StatDivider() {
     Divider().vertical(true).height(26).color(LINE).strokeWidth(1).margin({ right: 12 })
   }
@@ -985,16 +1008,27 @@ export struct RecordsTab {
                 .lineHeight(18)
             } else {
               Row() {
-                this.Stat(`${this.statRoams}`, T('次', ''), T('切换', 'Switches'), false)
+                StatCell({ value: `${this.statRoams}`, unit: T('次', ''), label: T('切换', 'Switches') })
+                  .layoutWeight(1)
                 this.StatDivider()
-                this.Stat(this.statAvgInt < 0 ? '—' : `${this.statAvgInt < 1000 ? this.statAvgInt : (this.statAvgInt / 1000).toFixed(1)}`,
-                  this.statAvgInt < 0 ? '' : (this.statAvgInt < 1000 ? 'ms' : 's'), T('平均中断', 'Avg cut'), this.statAvgInt > 1000)
+                StatCell({
+                  value: durValue(this.statAvgInt), unit: durUnit(this.statAvgInt),
+                  label: T('平均中断', 'Avg cut'), alert: this.statAvgInt > 1000
+                })
+                  .layoutWeight(1)
                 this.StatDivider()
-                this.Stat(this.statMaxInt < 0 ? '—' : `${this.statMaxInt < 1000 ? this.statMaxInt : (this.statMaxInt / 1000).toFixed(1)}`,
-                  this.statMaxInt < 0 ? '' : (this.statMaxInt < 1000 ? 'ms' : 's'), T('最大中断', 'Max cut'), this.statMaxInt > 1000)
+                StatCell({
+                  value: durValue(this.statMaxInt), unit: durUnit(this.statMaxInt),
+                  label: T('最大中断', 'Max cut'), alert: this.statMaxInt > 1000
+                })
+                  .layoutWeight(1)
                 this.StatDivider()
-                this.Stat(this.statGood < 0 ? '—' : `${this.statGood}`, this.statGood < 0 ? '' : '%',
-                  this.statWeak > 0 ? T(`优良 · 弱 ${this.statWeak} 格`, `Good · ${this.statWeak} weak`) : T('优良覆盖', 'Good coverage'), this.statGood >= 0 && this.statGood < 60)
+                StatCell({
+                  value: this.statGood < 0 ? '—' : `${this.statGood}`, unit: this.statGood < 0 ? '' : '%',
+                  label: this.statWeak > 0 ? T(`优良 · 弱 ${this.statWeak} 格`, `Good · ${this.statWeak} weak`) : T('优良覆盖', 'Good coverage'),
+                  alert: this.statGood >= 0 && this.statGood < 60
+                })
+                  .layoutWeight(1)
               }
               .width('100%')
               .alignItems(VerticalAlign.Center)
@@ -1031,7 +1065,7 @@ export struct RecordsTab {
 
               ForEach(this.records, (m: SurveyMeta) => {
                 this.RecordRow(m)
-              }, (m: SurveyMeta) => `${m.id}_${m.eventCount}_${m.pointCount}_${this.selId === m.id}`)
+              }, (m: SurveyMeta) => `${m.id}_${m.eventCount}_${m.pointCount}_${m.maxInterruptionMs}_${this.selId === m.id}`)
             }
             .width('100%')
             .padding({ left: 16, right: 16, top: 14, bottom: 6 })

@@ -138,9 +138,7 @@ export class SurveyStore {
       sv.roams.push(r);
     }
     this.save(sv);     // 第一次切换起正式成为一条记录；之后每次切换都落盘（切换不频繁，开销小）
-    if (sv.events.length === 1) {
-      this.notify();
-    }
+    this.notify();     // 每次切换都通知，记录页的次数和列表才会实时更新
   }
 
   /** 事件评估完成后回填切换点的中断时长 */
@@ -159,6 +157,10 @@ export class SurveyStore {
           break;
         }
       }
+    }
+    if (sv.events.length > 0) {
+      this.save(sv);   // 中断时长写入索引，历史记录里的“最长中断”随之更新
+      this.notify();
     }
   }
 

@@ -161,7 +161,8 @@ export class RoamMonitor {
 
   private addEvent(from: WifiSnapshot, to: WifiSnapshot, kind: RoamKind, gapMs: number): void {
     const last = this.events.length > 0 ? this.events[0] : undefined;
-    const pingPong = last !== undefined && kind !== RoamKind.SWITCH &&
+    // 乒乓 = 在两个 AP 之间来回跳；同一个 AP 断线重连不算
+    const pingPong = last !== undefined && kind !== RoamKind.SWITCH && from.bssid !== to.bssid &&
       last.fromBssid === to.bssid && last.toBssid === from.bssid && to.time - last.time < PING_PONG_MS;
     const e: RoamEvent = {
       id: this.nextId++,
