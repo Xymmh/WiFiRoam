@@ -220,11 +220,11 @@ export struct ShareCard {
       const data = await this.snapshotPng();
       const helper = photoAccessHelper.getPhotoAccessHelper(this.ctx());
       const uri = await helper.createAsset(photoAccessHelper.PhotoType.IMAGE, 'png');
-      const f = fileIo.openSync(uri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
+      const f: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE);
       try {
-        fileIo.writeSync(f.fd, data);
+        await fileIo.write(f.fd, data);
       } finally {
-        fileIo.closeSync(f);
+        await fileIo.close(f);
       }
       this.toast(T('已保存到图库', 'Saved to Gallery'));
     } catch (e) {

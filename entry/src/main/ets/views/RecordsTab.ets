@@ -773,9 +773,14 @@ export struct RecordsTab {
       if (uris.length === 0) {
         return;
       }
-      const f = fileIo.openSync(uris[0], fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
-      fileIo.writeSync(f.fd, '﻿' + SurveyStore.toCsv(s));   // BOM：Excel 正确识别中文
-      fileIo.closeSync(f);
+      const csv: string = '\uFEFF' + SurveyStore.toCsv(s);   // BOM：Excel 正确识别中文
+      const f: fileIo.File = await fileIo.open(uris[0],
+        fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      try {
+        await fileIo.write(f.fd, csv);
+      } finally {
+        await fileIo.close(f);
+      }
       this.toast(T('已导出', 'Exported'));
     } catch (e) {
       this.toast(T(`导出失败：${(e as Error).message}`, `Export failed: ${(e as Error).message}`));
